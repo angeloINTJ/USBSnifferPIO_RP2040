@@ -1,23 +1,19 @@
-## Description
-Briefly describe your changes.
+## What this changes
 
-## Type of Change
-- [ ] Bug fix
-- [ ] New feature
-- [ ] Performance optimization
-- [ ] Documentation update
-- [ ] Refactoring
+Describe the change and why it is needed. Link the issue or discussion: #
 
-## Testing
-- [ ] All examples compile cleanly with `arduino-cli` (`rp2040:rp2040:rpipico`)
-- [ ] Tested on real RP2040 hardware (and/or compared against Wireshark `usbmon`/`USBPcap`)
-- [ ] Verified backwards compatibility with existing sketches
+## How it was tested
+
+Paste the results (CONTRIBUTING.md, "Checks before a pull request"):
+
+- [ ] `python3 extras/tools/check_repo.py` and `python3 extras/tools/test_check_repo.py`
+- [ ] `make -C extras/host_test`
+- [ ] `extras/tools/compile_all.sh` (no warning in this repository's files)
+- [ ] For a change to capture or decoding: a bench run against Wireshark, with the numbers and the date, or a note that it was not run on hardware
+- [ ] For a change that should not touch the firmware: `compile_all.sh` hashes equal before and after
 
 ## Checklist
-- [ ] Code follows `.editorconfig` and project conventions
-- [ ] Comments and docs are in English
-- [ ] No new compiler warnings introduced
-- [ ] `README.md` / `CHANGELOG.md` / `keywords.txt` updated if public API changed
 
-## Related Issues / Discussions
-Link any related issue or discussion: #
+- [ ] `CHANGELOG.md` has an entry under `[Unreleased]`
+- [ ] README, `keywords.txt` and `docs/VERIFICATION.md` updated where the API or a measured number changed
+- [ ] Comments and documents in English; every number quoted is measured and dated

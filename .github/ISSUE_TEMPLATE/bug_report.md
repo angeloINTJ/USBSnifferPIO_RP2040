@@ -1,34 +1,30 @@
 ---
-name: Bug Report
-about: Report a bug or packet-capture issue in USBSnifferPIO_RP2040
+name: Bug report
+about: Report a bug or a capture problem in USBSnifferPIO_RP2040
 title: "[Bug] "
 labels: bug
 assignees: ''
 ---
 
-**Describe the bug**
-A clear description of the issue.
+**What happened**
+What the sniffer did, and what you expected it to do.
 
-**To Reproduce**
-Steps to reproduce:
+**How to reproduce**
 1.
 2.
 3.
 
-**Expected behavior**
-What you expected to happen.
+**Hardware and configuration**
+- Board: [e.g. Raspberry Pi Pico, Pico W]
+- arduino-pico core version: [e.g. 6.4.0], or PlatformIO platform and core
+- Library version: [e.g. 1.2.2]
+- CPU clock and optimization: [e.g. 200 MHz, -Os]
+- Capture mode: [single-core or dual-core]
+- Device being sniffed and its speed: [e.g. keyboard, Low-Speed]
+- Sketch: [e.g. `basic_sniffer`, or a minimal sketch of your own]
+- Series resistors on D+ and D-: [e.g. 100 Ω]
 
-**Hardware & Configuration (please complete):**
-- Board: [e.g., Raspberry Pi Pico / Pico W]
-- Arduino-Pico Core version: [e.g., 6.3.1]
-- Library version: [e.g., v1.2.0]
-- CPU Speed & Optimize: [e.g., 200 MHz, -Os]
-- Capture mode: [Single-Core / Dual-Core]
-- Target USB device & speed: [Low-Speed 1.5 Mbps / Full-Speed 12 Mbps]
-- Example sketch used: [e.g., `basic_sniffer`, `dual_core_sniffer`]
-- Series resistors on D+/D-: [e.g., 100 Ω]
-
-**Decoder Statistics (`sniffer.stats()`)**
+**Decoder counters (`sniffer.stats()`)**
 ```text
 packets_decoded:
 crc_errors:
@@ -38,5 +34,5 @@ overflow_errors:
 fifo_overruns:
 ```
 
-**Additional context**
-Include serial logs, Wireshark comparison notes, or wiring photos if applicable.
+**Anything else**
+Serial output, a Wireshark comparison or a photo of the wiring, if you have one.
