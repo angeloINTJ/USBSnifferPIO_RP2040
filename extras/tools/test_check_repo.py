@@ -26,6 +26,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GATE = os.path.join(HERE, "check_repo.py")
@@ -167,6 +168,13 @@ def write(root, rel, text):
         f.write(text)
 
 
+def write_bytes(root, rel, data):
+    path = os.path.join(root, rel)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(data)
+
+
 def read(root, rel):
     with open(os.path.join(root, rel), encoding="utf-8", newline="") as f:
         return f.read()
@@ -210,7 +218,8 @@ skipped = []
 
 
 def case(name, mutate=None, rule=None, args=(), env=None, forbid_in_output=(), count=1):
-    """rule=None: the gate must pass. Otherwise exactly `count` findings, all from rule."""
+    """rule=None: the gate must pass. rule="x": exactly `count` findings, all from x.
+    rule=("x", "y"): exactly one finding from each."""
     tmp = tempfile.mkdtemp(prefix="check_repo_test_")
     try:
         for rel, text in FIXTURE.items():
@@ -225,12 +234,10 @@ def case(name, mutate=None, rule=None, args=(), env=None, forbid_in_output=(), c
         else:
             if rc != 1:
                 problems.append(f"expected exit 1, got {rc}")
-            if len(findings) != count:
-                problems.append(f"expected exactly {count} finding(s), got {len(findings)}")
-            else:
-                for finding in findings:
-                    if not finding.startswith(rule + ": "):
-                        problems.append(f"expected findings from '{rule}', got: {finding}")
+            expected = sorted(rule) if isinstance(rule, tuple) else [rule] * count
+            got = sorted(finding.split(":", 1)[0] for finding in findings)
+            if got != expected:
+                problems.append(f"expected findings from {expected}, got {got}: {findings}")
         for secret in forbid_in_output:
             if secret in out:
                 problems.append("the output repeats the value it reports; a public CI log would publish it")
@@ -382,6 +389,115 @@ def main():
     case("keywords: a private method needs no keyword",
          lambda r: replace(r, "src/USBSnifferPIO_RP2040.h", "\nprivate:\n", "\nprivate:\n    bool hiddenHelper();\n"),
          None)
+
+    # --- found in the review of 2026-12-03: values other rules echoed, files and
+    # forms the rules missed. Each of these passed the gate before its fix. ---
+    tok = "ghp_" + "Z9y8X7w6V5" * 3 + "U4t3S2"
+    case("privacy: a token in a CHANGELOG link is not echoed by the changelog rule",
+         lambda r: replace(r, "CHANGELOG.md", f"[1.2.1]: {BASE}/compare/v1.0.0...v1.2.1",
+                           f"[1.2.1]: https://x:{tok}@github.com/compare/v1.0.0...v1.2.1"),
+         ("changelog", "privacy"), forbid_in_output=(tok,))
+    case("privacy: an address in includes= is not echoed by the packaging rule",
+         lambda r: replace(r, "library.properties", "includes=USBSnifferPIO_RP2040.h", f"includes={address}"),
+         ("packaging", "privacy"), forbid_in_output=(address,))
+    case("privacy: a file with a NUL byte is still scanned",
+         lambda r: write(r, "docs/dump.txt", "header\x00\x01 contact " + address + "\n"), "privacy",
+         forbid_in_output=(address,))
+    case("privacy: a UTF-16 file is still scanned",
+         lambda r: write_bytes(r, "docs/notes.txt", ("contact " + address + "\n").encode("utf-16")), "privacy",
+         forbid_in_output=(address,))
+    case("privacy: a PGP private key block",
+         lambda r: write(r, "docs/key.asc", "-----BEGIN PGP " + "PRIVATE KEY BLOCK-----\n" + "Q" * 64 + "\n"),
+         "privacy")
+    accented = "jos\u00e9" + "@" + "gmail.com"
+    case("privacy: an address with a non-ASCII local part",
+         lambda r: append(r, "AGENTS.md", f"\nContact: {accented}\n"), "privacy", forbid_in_output=(accented,))
+
+    case("packaging: export.exclude names a file of the library",
+         lambda r: replace(r, "library.json", '"AGENTS.md"]', '"AGENTS.md", "src/usb_sniffer.pio.h"]'), "packaging")
+    case("packaging: export.exclude has a glob that matches the library",
+         lambda r: replace(r, "library.json", '"AGENTS.md"]', '"AGENTS.md", "*.h"]'), "packaging")
+    case("packaging: export.exclude names a library folder as ./src/",
+         lambda r: replace(r, "library.json", '"AGENTS.md"]', '"AGENTS.md", "./src/"]'), "packaging")
+    case("packaging: export.include is not used by this library",
+         lambda r: replace(r, "library.json", '"export": {\n', '"export": {\n    "include": ["src"],\n'), "packaging")
+    case("packaging: --only packaging still reports a library.json that does not parse",
+         lambda r: replace(r, "library.json", '"frameworks": "arduino",', '"frameworks": "arduino",,'), "packaging",
+         args=("--only", "packaging"))
+
+    case("platformio: a commented-out core line in the README does not count",
+         lambda r: replace(r, "README.md", "board_build.core = earlephilhower\n", "; board_build.core = earlephilhower\n"),
+         "platformio")
+    case("platformio: a commented-out core line in CI does not count",
+         lambda r: replace(r, ".github/workflows/build.yml", '            -O "board_build.core = earlephilhower"\n',
+                           '            # -O "board_build.core = earlephilhower"\n'), "platformio")
+    case("platformio: a pin written with non-ASCII digits is not a pin",
+         lambda r: replace(r, "README.md", "USBSnifferPIO_RP2040@^1.2.2", "USBSnifferPIO_RP2040@^\u0661.\u0662.\u0662"),
+         "platformio")
+
+    case("changelog: a date that does not exist",
+         lambda r: replace(r, "CHANGELOG.md", "## [1.2.1] - 2026-11-25", "## [1.2.1] - 2026-11-31"), "changelog")
+
+    def newer_section(r):
+        replace(r, "CHANGELOG.md", "## [1.2.2] - 2026-12-03", "## [1.2.3] - 2026-12-04\n\n- Next.\n\n## [1.2.2] - 2026-12-03")
+        replace(r, "CHANGELOG.md", f"[Unreleased]: {BASE}/compare/v1.2.2...HEAD",
+                f"[Unreleased]: {BASE}/compare/v1.2.3...HEAD\n[1.2.3]: {BASE}/compare/v1.2.2...v1.2.3")
+    case("changelog: a section newer than the library's version", newer_section, "changelog")
+
+    case("emoji: a symbol in a .pio file", lambda r: append(r, "src/usb_sniffer.pio", "; done \u2705\n"), "emoji")
+    case("emoji: a symbol in a file with no extension", lambda r: append(r, "LICENSE", "\u2705\n"), "emoji")
+    case("emoji: a GitHub shortcode in Markdown", lambda r: append(r, "README.md", "\nShip it :rocket:\n"), "emoji")
+    case("emoji: a time of day is not a shortcode", lambda r: append(r, "README.md", "\nAt 10:30:45 the run ended.\n"),
+         None)
+
+    case("badges: a raster shields.io badge",
+         lambda r: append(r, "README.md", "\n[![X](https://raster.shields.io/badge/X-y-1f6355)](z)\n"), "badges")
+    case("badges: flat-square in the badge text is not the style",
+         lambda r: append(r, "README.md", "\n[![X](https://img.shields.io/badge/style=flat-square-y-1f6355)](z)\n"),
+         "badges")
+
+    case("keywords: public methods declared in other forms",
+         lambda r: replace(r, "src/USBSnifferPIO_RP2040.h", "\nprivate:\n",
+                           "    unsigned long newA();\n    [[nodiscard]] bool newB();\n"
+                           "    std::pair<int, int> newC();\n    unsigned long\n        newD();\n\nprivate:\n"),
+         "keywords", count=4)
+
+    def git_fixture(r, track):
+        for cmd in (["git", "init", "-q"], ["git", "add", "-A"],
+                    ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "base"]):
+            subprocess.run(cmd, cwd=r, check=True, capture_output=True)
+        write(r, "NOTES.md", "# Notes\n")
+        if track:
+            subprocess.run(["git", "add", "NOTES.md"], cwd=r, check=True, capture_output=True)
+    case("files: in a git checkout an untracked file is not judged", lambda r: git_fixture(r, False), None)
+    case("files: in a git checkout a tracked file is judged", lambda r: git_fixture(r, True), "packaging")
+
+    empty = tempfile.mkdtemp(prefix="check_repo_empty_")
+    try:
+        rc, _findings, _out = run_gate(empty)
+    finally:
+        shutil.rmtree(empty, ignore_errors=True)
+    if rc != 2:
+        failures.append("empty root")
+        print(f"FAIL  a root with no files exits 2, not a clean pass (got {rc})")
+    else:
+        print("PASS  a root with no files exits 2, not a clean pass")
+
+    tmp = tempfile.mkdtemp(prefix="check_repo_slow_")
+    try:
+        for rel, text in FIXTURE.items():
+            write(tmp, rel, text)
+        append(tmp, "AGENTS.md", "\n@" + "a" * 200000 + "\n")
+        started = time.monotonic()
+        rc, _findings, _out = run_gate(tmp)
+        elapsed = time.monotonic() - started
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    if rc != 0 or elapsed > 10:
+        failures.append("long line")
+        print(f"FAIL  a 200,000-character line with an at sign takes {elapsed:.1f} s (limit 10 s), exit {rc}")
+    else:
+        print(f"PASS  a 200,000-character line with an at sign takes {elapsed:.1f} s")
 
     # --- pioasm (regeneration), with the real program and header ---
     pioasm = find_pioasm()
