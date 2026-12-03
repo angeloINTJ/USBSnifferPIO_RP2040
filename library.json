@@ -1,47 +1,55 @@
 {
-    "name": "USBSnifferPIO_RP2040",
-    "version": "1.2.1",
-    "description": "Passive USB 1.1 packet sniffer using the RP2040 PIO coprocessor. 22-instruction PIO hardware 8x DPLL, zero-gap 2-channel DMA ping-pong buffering, and an SRAM-resident -O3 decoder (inline NRZI, bit-unstuffing, table-accelerated CRC5/CRC16). Callback-driven API with structured USBPacket delivery. Dual-core ready.",
-    "keywords": [
-        "usb",
-        "sniffer",
-        "pio",
-        "dma",
-        "rp2040",
-        "pico",
-        "pico-w",
-        "protocol-analyzer",
-        "nrzi",
-        "crc",
-        "hid",
-        "keyboard",
-        "low-speed",
-        "full-speed",
-        "hardware-accelerated",
-        "non-blocking",
-        "dual-core",
-        "passive"
-    ],
-    "repository": {
-        "type": "git",
-        "url": "https://github.com/angeloINTJ/USBSnifferPIO_RP2040.git"
-    },
-    "authors": [
-        {
-            "name": "Ângelo Moisés Alves"
-        }
-    ],
-    "homepage": "https://github.com/angeloINTJ/USBSnifferPIO_RP2040",
-    "license": "MIT",
-    "frameworks": "arduino",
-    "platforms": "raspberrypi",
-    "export": {
-        "exclude": [
-            ".github",
-            ".editorconfig",
-            ".gitattributes",
-            ".gitignore",
-            "extras"
-        ]
+  "name": "USBSnifferPIO_RP2040",
+  "version": "1.2.2",
+  "description": "Passive USB 1.1 packet sniffer using the RP2040 PIO coprocessor. Captures Low-Speed and Full-Speed packets through two GPIO inputs without driving the bus: a 22-instruction PIO program recovers the bit clock, two chained DMA channels fill a gapless buffer ring, and a decoder in SRAM checks NRZI, bit stuffing and CRC5/CRC16. Needs the arduino-pico core (board_build.core = earlephilhower); it does not build on the Arduino mbed core.",
+  "keywords": [
+    "usb",
+    "sniffer",
+    "pio",
+    "dma",
+    "rp2040",
+    "pico",
+    "pico-w",
+    "protocol-analyzer",
+    "nrzi",
+    "crc",
+    "hid",
+    "keyboard",
+    "low-speed",
+    "full-speed",
+    "hardware-accelerated",
+    "non-blocking",
+    "dual-core",
+    "passive"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/angeloINTJ/USBSnifferPIO_RP2040.git"
+  },
+  "authors": [
+    {
+      "name": "Ângelo Moisés Alves",
+      "url": "https://github.com/angeloINTJ",
+      "maintainer": true
     }
+  ],
+  "homepage": "https://github.com/angeloINTJ/USBSnifferPIO_RP2040",
+  "license": "MIT",
+  "frameworks": "arduino",
+  "platforms": "raspberrypi",
+  "headers": "USBSnifferPIO_RP2040.h",
+  "export": {
+    "exclude": [
+      ".editorconfig",
+      ".gitattributes",
+      ".github",
+      ".gitignore",
+      ".mailmap",
+      ".pre-commit-config.yaml",
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs",
+      "extras"
+    ]
+  }
 }
