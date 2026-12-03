@@ -162,11 +162,11 @@ def main() -> None:
 
         elapsed = max(time.monotonic() - t_start, 1e-6)
         rate = rx_packets / elapsed
-        print("\n=== Resultado no Host (Linux cdc_acm) ===")
-        print(f"Pacotes recebidos : {rx_packets}")
-        print(f"Primeiro / Último : {first_seq} .. {last_seq}")
-        print(f"Perdas no Host    : {missing}")
-        print(f"Tempo / Taxa real : {elapsed:.2f} s ({rate:.1f} pkt/s)")
+        print("\n=== Host result (Linux cdc_acm) ===")
+        print(f"Packets received   : {rx_packets}")
+        print(f"First / Last       : {first_seq} .. {last_seq}")
+        print(f"Lost on host       : {missing}")
+        print(f"Time / Actual rate : {elapsed:.2f} s ({rate:.1f} pkt/s)")
     finally:
         os.close(fd)
 

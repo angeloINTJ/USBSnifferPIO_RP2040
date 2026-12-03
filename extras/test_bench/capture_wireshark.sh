@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Captura tráfego USB do Pico 2 W com tshark (usbmon), salva .pcapng para abrir no Wireshark
-# e valida a continuidade dos pacotes binários (header 0xA5 0x5A + seq).
+# Captures USB traffic from the Pico 2 W with tshark (usbmon), saves a .pcapng to open in Wireshark
+# and validates the continuity of the binary packets (header 0xA5 0x5A + seq).
 set -euo pipefail
 
 DURATION="${1:-10}"
@@ -9,60 +9,60 @@ mkdir -p "$OUT_DIR"
 STAMP="$(date +%Y%m%d_%H%M%S)"
 PCAP_FILE="$OUT_DIR/pico2w_${STAMP}.pcapng"
 
-# Verifica tshark e usbmon
+# Check tshark and usbmon
 if ! command -v tshark >/dev/null 2>&1; then
-    echo "ERRO: tshark não encontrado. Rode primeiro: ./extras/test_bench/setup_wireshark.sh"
+    echo "ERROR: tshark not found. Run ./extras/test_bench/setup_wireshark.sh first."
     exit 1
 fi
 if [ ! -e /dev/usbmon0 ]; then
-    echo "Carregando módulo usbmon..."
+    echo "Loading usbmon module..."
     sudo modprobe usbmon
 fi
 
-# Permite informar BUS e DEV manualmente via env: BUS=3 DEV=11 ./capture_wireshark.sh 10
+# Allow setting BUS and DEV manually via env: BUS=3 DEV=11 ./capture_wireshark.sh 10
 if [ -z "${BUS:-}" ] || [ -z "${DEV:-}" ]; then
-    echo "Dispositivos Raspberry Pi encontrados via lsusb:"
+    echo "Raspberry Pi devices found via lsusb:"
     lsusb | grep -i "2e8a" || true
     echo ""
-    # Prioriza Pico 2W (2e8a:f00f), depois qualquer outro 2e8a
+    # Prefer the Pico 2W (2e8a:f00f), then any other 2e8a
     LINE="$(lsusb | grep -i "2e8a:f00f" | head -n 1 || true)"
     if [ -z "$LINE" ]; then
         LINE="$(lsusb | grep -i "2e8a" | tail -n 1 || true)"
     fi
     if [ -z "$LINE" ]; then
-        echo "ERRO: Nenhum dispositivo Raspberry Pi (VID 2e8a) encontrado."
+        echo "ERROR: No Raspberry Pi device (VID 2e8a) found."
         exit 1
     fi
     BUS="$(echo "$LINE" | awk '{print $2}' | sed 's/^0*//')"
     DEV="$(echo "$LINE" | awk '{print $4}' | tr -d ':' | sed 's/^0*//')"
-    echo "Selecionado automaticamente: Bus $BUS, Device $DEV ($LINE)"
-    echo "(Para escolher outro, rode: BUS=3 DEV=XX $0 $DURATION)"
+    echo "Selected automatically: Bus $BUS, Device $DEV ($LINE)"
+    echo "(To choose another device, run: BUS=3 DEV=XX $0 $DURATION)"
 fi
 
 IFACE="usbmon${BUS}"
 PICO2W_PORT="$(readlink -f /dev/serial/by-id/usb-Raspberry_Pi_Pico_2W_* 2>/dev/null | head -n 1 || echo /dev/ttyACM2)"
 echo ""
-echo "=== Capturando na interface ${IFACE} (Dev ${DEV}) por ${DURATION}s ==="
-echo "Arquivo .pcapng: ${PCAP_FILE}"
-echo ">> Agora dispare o burst/envio no Pico 2 W:"
+echo "=== Capturing on interface ${IFACE} (Dev ${DEV}) for ${DURATION}s ==="
+echo ".pcapng file: ${PCAP_FILE}"
+echo ">> Now trigger the burst or stream on the Pico 2 W:"
 echo "   python3 extras/test_bench/usb_bench.py ${PICO2W_PORT} --reset-seq --rate 2 --burst 100"
 echo ""
 
-# libpcap/dumpcap precisa de leitura+escrita (0660) em /dev/usbmon*
+# libpcap/dumpcap needs read+write access (0660) on /dev/usbmon*
 if [ -r "/dev/${IFACE}" ] && [ -w "/dev/${IFACE}" ]; then
     dumpcap -i "$IFACE" -a "duration:${DURATION}" -w "$PCAP_FILE"
 elif id -nG "$USER" | grep -qw wireshark; then
-    # Usuário já pertence ao grupo wireshark, mas esta sessão ainda não recarregou grupos
+    # The user already belongs to the wireshark group, but this session has not reloaded groups yet
     sg wireshark -c "dumpcap -i '$IFACE' -a 'duration:${DURATION}' -w '$PCAP_FILE'"
 else
-    echo "ERRO: Sem permissão rw em /dev/${IFACE}. Rode: sudo chmod 660 /dev/usbmon* && newgrp wireshark"
+    echo "ERROR: No rw permission on /dev/${IFACE}. Run: sudo chmod 660 /dev/usbmon* && newgrp wireshark"
     exit 1
 fi
 
 chmod 644 "$PCAP_FILE" 2>/dev/null || true
 
 echo ""
-echo "=== Analisando captura (${PCAP_FILE}) ==="
+echo "=== Analyzing capture (${PCAP_FILE}) ==="
 python3 - "$PCAP_FILE" "$DEV" <<'PYEOF'
 import subprocess, sys, struct
 
@@ -81,7 +81,7 @@ with open(pcap_file, "rb") as f:
     res = subprocess.run(cmd, stdin=f, capture_output=True, text=True)
 
 if res.returncode != 0:
-    print("Erro ao executar tshark:", res.stderr)
+    print("Error running tshark:", res.stderr)
     sys.exit(1)
 
 seqs = []
@@ -98,7 +98,7 @@ for line in res.stdout.splitlines():
         continue
     total_urbs += 1
     raw = bytes.fromhex(hex_payload.replace(":", ""))
-    # Pode haver 1 ou mais pacotes binários 0xA5 0x5A no mesmo URB
+    # There can be 1 or more binary packets 0xA5 0x5A in the same URB
     i = 0
     while i + 8 <= len(raw):
         if raw[i] == 0xA5 and raw[i + 1] == 0x5A:
@@ -111,21 +111,21 @@ for line in res.stdout.splitlines():
                 continue
         i += 1
 
-print(f"URBs Bulk IN com payload (Dev {dev_addr}): {total_urbs}")
-print(f"Pacotes do gerador (0xA5 0x5A) decodificados: {len(seqs)}")
+print(f"Bulk IN URBs with payload (Dev {dev_addr}): {total_urbs}")
+print(f"Generator packets (0xA5 0x5A) decoded: {len(seqs)}")
 if seqs:
     expected = seqs[-1] - seqs[0] + 1
     gaps = 0
     for a, b in zip(seqs, seqs[1:]):
         if b != a + 1:
             gaps += (b - a - 1) if b > a else 1
-    print(f"Primeiro seq: {seqs[0]} | Último seq: {seqs[-1]} | Esperados: {expected}")
-    print(f"Tamanhos observados: {sorted(lengths)} bytes")
-    print(f"Saltos/perdas detectados no Wireshark: {gaps}")
+    print(f"First seq: {seqs[0]} | Last seq: {seqs[-1]} | Expected: {expected}")
+    print(f"Observed sizes: {sorted(lengths)} bytes")
+    print(f"Gaps/losses detected in Wireshark: {gaps}")
 else:
-    print("Nenhum pacote 0xA5 0x5A encontrado. Verifique se o burst foi disparado durante a captura.")
+    print("No 0xA5 0x5A packet found. Check that the burst was triggered during the capture.")
 PYEOF
 
 echo ""
-echo "Para abrir no Wireshark gráfico:"
+echo "To open it in the Wireshark GUI:"
 echo "  wireshark -Y \"usb.device_address == ${DEV} && usb.data_len > 0\" \"${PCAP_FILE}\""
