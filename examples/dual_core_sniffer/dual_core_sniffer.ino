@@ -18,8 +18,11 @@
  *
  * ## Important
  *
- *   In Dual-Core mode, keep Core 0 non-blocking so taskCore0() runs at least
- *   once every ~5 ms. Print periodic summaries instead of printing every packet.
+ *   In Dual-Core mode, keep Core 0 non-blocking: taskCore0() must run at
+ *   least every 3 ms with the default 2048-word buffers, or every 1.5 ms with
+ *   SNIFFER_DMA_BUF_WORDS=1024. On the bench (2026-11-25, 200 MHz, top rate)
+ *   blocking Core 0 for that long every 200 ms lost no packet; 4 ms and 2 ms
+ *   did. Print periodic summaries instead of printing every packet.
  */
 
 #include <USBSnifferPIO_RP2040.h>

@@ -1,7 +1,6 @@
 /**
  * @file    USBPacketDecoder.cpp
  * @brief   Low-register-pressure SRAM-resident USB 1.1 packet decoder (single & dual-core).
- * @version 2.4.0
  * @license MIT
  *
  * @author Ângelo Moisés Alves

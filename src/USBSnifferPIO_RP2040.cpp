@@ -1,7 +1,6 @@
 /**
  * @file    USBSnifferPIO_RP2040.cpp
  * @brief   USBSnifferPIO with 0 ns gap 2-ch HW ping-pong DMA (4-slot ring) + Dual-Core decode.
- * @version 2.4.0
  * @license MIT
  *
  * @author Ângelo Moisés Alves
