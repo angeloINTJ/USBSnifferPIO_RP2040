@@ -20,7 +20,7 @@
  *
  *   Core 1 captures packets and copies them into a ring buffer.
  *   Core 0 drains the ring buffer and prints to Serial.
- *   Serial is NEVER accessed from Core 1.
+ *   Serial is never accessed from Core 1.
  *
  * @note Open the Serial Monitor at 115200 baud.
  */

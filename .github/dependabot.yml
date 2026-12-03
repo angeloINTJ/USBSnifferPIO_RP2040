@@ -1,0 +1,14 @@
+# Dependabot: GitHub Actions only.
+#
+# Actions are infrastructure that moves on its own schedule, and a stale one
+# is a security surface, so they are watched. The library has no package
+# dependencies: it builds on the arduino-pico core, which CI installs at its
+# oldest supported version (4.0.0) and at its latest on every run.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "ci"

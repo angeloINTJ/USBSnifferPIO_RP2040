@@ -1,7 +1,6 @@
 /**
  * @file    USBPacketDecoder.h
  * @brief   High-speed software decoder: 1x PIO DPLL symbols → structured USB packets.
- * @version 2.0.0
  * @license MIT
  *
  * @details

@@ -1,7 +1,6 @@
 /**
  * @file    USBSnifferPIO_RP2040.h
  * @brief   Top-level passive USB sniffer for RP2040.
- * @version 1.2.1
  * @license MIT
  *
  * @details
@@ -46,7 +45,7 @@
  *     D+  --[100R]----------> GPx       (pin_dp)
  *     D-  --[100R]----------> GPx+1     (pin_dp + 1)
  *     GND ------------------> GND
- *     VBUS                  (do NOT connect)
+ *     VBUS                  (do not connect)
  *   @endverbatim
  *
  * @warning Series resistors (100 Ω) are mandatory to avoid
@@ -159,9 +158,10 @@ struct USBSnifferStats {
  * delivered through a user-registered callback.
  *
  * @par Resources
- *   - 1 PIO state machine
- *   - 1 DMA channel (manual ping-pong, see setupDMA())
- *   - ~17 KB RAM (two 8 KB buffers + decoder state)
+ *   - 1 PIO state machine and 22 instruction slots
+ *   - 2 DMA channels (chained ping-pong, see setupDMA())
+ *   - 35,748 bytes of RAM with the default 2048-word buffers: the
+ *     32 KB DMA ring plus the decoder (README, "Resource usage")
  */
 class USBSnifferPIO {
 public:
@@ -203,18 +203,19 @@ public:
     /**
      * @brief Process pending DMA buffers.
      *
-     * Checks whether the active DMA transfer has completed, re-arms
-     * the channel for the next buffer immediately, then feeds the
-     * completed buffer into the decoder.
+     * Feeds every DMA buffer that is complete into the decoder: all of
+     * them in single-core mode, the even ones in dual-core mode (the odd
+     * ones go to taskCore0()). The DMA interrupt, not this function,
+     * re-arms the channels.
      *
-     * The first completed buffer is discarded and the decoder is reset
-     * to avoid overflow_errors caused by partial packets captured at
-     * startup (warm-up cycle).
+     * The first buffers after begin() are discarded and the decoder is
+     * reset, so that a packet cut at startup does not count as an error
+     * (setWarmupBuffers()).
      *
-     * @b Must be called frequently to avoid buffer overruns.
-     * Maximum safe inter-call latency:
-     *   - Low-Speed:  ~2.7 ms
-     *   - Full-Speed: ~0.34 ms
+     * @b Must be called often: a buffer holds 2.73 ms of Full-Speed or
+     * 21.85 ms of Low-Speed traffic with the default 2048 words, and the
+     * ring has four. fifo_overruns counts every buffer refilled before it
+     * was decoded.
      *
      * @note Callbacks registered via @ref onPacket() fire
      *       @b inside this function.

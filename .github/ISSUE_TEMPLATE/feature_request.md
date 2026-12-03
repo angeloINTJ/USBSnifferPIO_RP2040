@@ -1,23 +1,23 @@
 ---
-name: Feature Request
-about: Suggest an improvement or new feature for USBSnifferPIO_RP2040
+name: Feature request
+about: Suggest an improvement to USBSnifferPIO_RP2040
 title: "[Feature] "
 labels: enhancement
 assignees: ''
 ---
 
-**Is your feature request related to a problem?**
-A clear description of the problem or use case.
+**The problem**
+What you are trying to do, and what gets in the way.
 
-**Describe the solution you'd like**
-What you want to happen (API, configuration, or example).
+**What you would like**
+The API, setting or example that would solve it.
 
-**Describe alternatives you've considered**
-Other approaches you've thought about.
+**What you considered instead**
+Other ways you thought of.
 
-**Hardware context**
-- Board: [e.g., Raspberry Pi Pico / Pico W / Pico 2]
-- Coexisting modules (if any): [e.g., Wi-Fi, NeoPixel, SD card, OLED]
+**Hardware**
+- Board: [e.g. Raspberry Pi Pico, Pico W, Pico 2]
+- Other modules on the board: [e.g. Wi-Fi, NeoPixel, SD card, display]
 
-**Additional context**
-Any references, benchmarks, or protocol details.
+**Anything else**
+References, measurements or protocol details.

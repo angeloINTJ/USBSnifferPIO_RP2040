@@ -1,0 +1,5 @@
+# Five commits (2026-03-29 to 2026-11-24) were made with git's placeholder
+# identity before the repository had one of its own. This maps them to the
+# maintainer for `git log`, `git shortlog` and `git blame`; history is not
+# rewritten, because published tags point at those commits.
+Ângelo Moisés Alves <117550822+angeloINTJ@users.noreply.github.com> Your Name <you@example.com>

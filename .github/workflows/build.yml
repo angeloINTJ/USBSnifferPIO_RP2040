@@ -1,49 +1,131 @@
-name: Build Examples (RP2040)
+# CI for USBSnifferPIO_RP2040. Every job is a required check on main.
+#
+#   gates       The repository gate and its self-test, the host-side decoder
+#               test, and Arduino Lint with the Library Manager's own rules.
+#   arduino     Every example, build variant and bench sketch, compiled with
+#               arduino-cli on the oldest supported core (4.0.0) and on the
+#               latest, with no compiler warning allowed in this repository's
+#               files. The latest one also checks that the generated PIO
+#               header is what pioasm writes.
+#   platformio  Every example built the way the README tells PlatformIO users
+#               to: maxgerhardt's platform with the arduino-pico core. On
+#               PlatformIO's default raspberrypi platform (the Arduino mbed
+#               core) the library does not compile (checked 2026-12-03).
+#
+# Publishing is not a job. The Arduino Library Manager and PlatformIO's crawler
+# each pick up a pushed tag whose library.properties version is new (AGENTS.md,
+# "Releasing"). A workflow that ran `pio pkg publish` on each GitHub release
+# failed for v1.2.1 and was removed: a manual publish would also take the
+# package off the crawler for good. On a tag push, the gates job checks that
+# the tag, the library's version and the CHANGELOG agree.
+name: CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
+    tags: ['v*']
   pull_request:
-    branches: [ main ]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels the run it makes obsolete; runs on main
+# and on tags are never cancelled.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  compile:
+  gates:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Lint library with arduino-lint
-        uses: arduino/arduino-lint-action@v2
+      # Versions in library.properties, library.json and the CHANGELOG, the tag
+      # on a tag push, what the PlatformIO package leaves out, the README's
+      # PlatformIO block, a keyword for every public method, the Ângulo rules a
+      # machine can check, and no secret or personal e-mail address in a tracked
+      # file.
+      - name: Repository gate
+        run: python3 extras/tools/check_repo.py
+
+      # Each rule of the gate, broken on purpose in a synthetic copy, must give
+      # exactly one finding (the pioasm cases run in the arduino job).
+      - name: Repository gate self-test
+        run: python3 extras/tools/test_check_repo.py
+
+      - name: Host-side decoder test (AddressSanitizer and UBSan)
+        run: make -C extras/host_test
+
+      - name: Arduino Lint with the Library Manager rules
+        uses: arduino/arduino-lint-action@v3
         with:
           compliance: strict
           library-manager: update
 
-      - name: Run host-side decoder test (no hardware)
-        run: make -C extras/host_test
+  arduino:
+    name: arduino (${{ matrix.core }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # 4.0.0 is the oldest core the library compiles on: 3.9.5 (pico-sdk
+        # 1.5.1) has no gpio_function_t (checked 2026-11-25).
+        core: ['4.0.0', 'latest']
+    steps:
+      - uses: actions/checkout@v7
 
-      - name: Setup Arduino CLI
-        uses: arduino/setup-arduino-cli@v2
+      - uses: arduino/setup-arduino-cli@v2
 
-      - name: Install Earle Philhower rp2040 core
+      - name: Install arduino-pico ${{ matrix.core }}
         run: |
           arduino-cli config init
           arduino-cli config add board_manager.additional_urls https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json
           arduino-cli core update-index
-          arduino-cli core install rp2040:rp2040
+          if [ "${{ matrix.core }}" = latest ]; then
+            arduino-cli core install rp2040:rp2040
+          else
+            arduino-cli core install "rp2040:rp2040@${{ matrix.core }}"
+          fi
+          arduino-cli core list
 
-      - name: Compile all examples (default 200 MHz, DMA_IRQ_1)
+      # src/usb_sniffer.pio.h is generated from src/usb_sniffer.pio. A hand edit
+      # to the header, or a .pio change without regenerating it, fails here.
+      - name: The generated PIO header is what pioasm writes
+        if: matrix.core == 'latest'
+        run: |
+          pioasm="$(find ~/.arduino15/packages/rp2040/tools/pqt-pioasm -name pioasm -type f | sort | tail -n 1)"
+          python3 extras/tools/check_repo.py --only pioasm --pioasm "$pioasm"
+          PIOASM="$pioasm" python3 extras/tools/test_check_repo.py
+
+      - name: Compile every sketch (no warnings in this repository's files)
+        run: extras/tools/compile_all.sh
+
+  platformio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install PlatformIO
+        run: pip install platformio
+
+      # No cache on purpose: the platform URL is not pinned, as in the README,
+      # so each run installs what a new user gets that day.
+      - name: Build every example as the README says
         run: |
           for ex in examples/*/; do
-            echo "=== Compiling $ex ==="
-            arduino-cli compile --warnings all --fqbn rp2040:rp2040:rpipico --library . "$ex"
+            echo "::group::$ex"
+            pio ci "$ex" --lib . --board pico \
+              -O "platform = https://github.com/maxgerhardt/platform-raspberrypi.git" \
+              -O "board_build.core = earlephilhower"
+            echo "::endgroup::"
           done
-
-      - name: Compile Low-RAM & DMA_IRQ_0 variants
-        run: |
-          arduino-cli compile --fqbn rp2040:rp2040:rpipico \
-            --build-property "compiler.cpp.extra_flags=-DSNIFFER_DMA_BUF_WORDS=1024 -DSNIFFER_DMA_IRQ_INDEX=0" \
-            --library . examples/dual_core_sniffer
-          arduino-cli compile --fqbn rp2040:rp2040:rpipico \
-            --build-property "compiler.cpp.extra_flags=-DSNIFFER_DMA_BUF_COUNT=2" \
-            --library . examples/basic_sniffer

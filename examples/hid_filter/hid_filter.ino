@@ -30,7 +30,7 @@
  *
  *   Core 1 captures packets and copies matching ones to a ring buffer.
  *   Core 0 drains the ring buffer and prints to Serial.
- *   Serial is NEVER accessed from Core 1.
+ *   Serial is never accessed from Core 1.
  *
  * @note Baud rate: 115200.
  */

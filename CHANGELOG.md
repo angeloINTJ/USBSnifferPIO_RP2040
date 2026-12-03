@@ -7,14 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-- `src/usb_sniffer.pio.h` is now pioasm output generated from `src/usb_sniffer.pio` (pioasm 2.3.0, the version installed with arduino-pico 6.3.1), instead of a hand-written copy. The state-machine initializer moved into the `.pio` file's `c-sdk` block.
-  - The PIO program is the same 22 instructions.
-  - On 2026-11-25 all 13 firmware images that the release checks build (examples, build variants and bench sketches) were byte-identical to v1.2.1 with arduino-pico 6.3.1.
-  - The build no longer warns that `pio_program::pio_version` (and, on RP2350, `used_gpio_ranges`) has no initializer.
+## [1.2.2] - 2026-12-03
+
+**v1.2.2 changes what the packages say, not what the library does.** It builds the same firmware as v1.2.1: of the 18 images CI compiles, 16 are byte-identical, and the other two are the `diagnostic` example, changed below (arduino-pico 6.3.1, 2026-12-03). The Arduino Library Manager and PlatformIO cannot replace the README that went out with v1.2.1, so the corrections ship as a new version.
 
 ### Fixed
-- The README listed arduino-pico 3.x as supported, but v1.2.1 does not compile on 3.9.5: its pico-sdk 1.5.1 has no `gpio_function_t`. The requirement now reads 4.0 or later. On 2026-11-25 the library compiled on 4.0.0 (pico-sdk 2.0.0) and 6.3.1.
+- **PlatformIO users got a library that did not build.** The README named no platform, and on PlatformIO's default `raspberrypi` platform, whose only Arduino core is mbed, the library fails with `'gpio_function_t' was not declared` (checked 2026-12-03 with the published 1.2.1 package). The README now gives a complete `platformio.ini` with Max Gerhardt's platform and `board_build.core = earlephilhower`, `library.json` says the library needs that core, and CI builds every example that way.
+- **The core requirement.** The README listed arduino-pico 3.x as supported, but v1.2.1 does not compile on 3.9.5: its pico-sdk 1.5.1 has no `gpio_function_t`. It now reads 4.0 or later, and CI compiles every sketch on 4.0.0 and on the latest core.
+- **Limits that the 2026-11-25 measurements contradict** (numbers in `docs/VERIFICATION.md`):
+  - In dual-core mode, keep each pause between `taskCore0()` calls under 3 ms with 2048-word buffers, or 1.5 ms with 1024: on the bench, single pauses that long, one every 200 ms, lost no packet, while 4 ms lost 21 packets, and 2 ms with 1024 words, 81. The README said "< 5.4 ms" and the `dual_core_sniffer` example "~5 ms", both worked out from buffer timing and never measured.
+  - The README recommended 133 to 176 MHz in dual-core mode, from v1.2.0 runs scored against the host count. Against Wireshark, 176 MHz lost 4.1% of 64-byte `0xFF` packets at the top rate, and at 128 MHz and below packets were lost even at 10 per second. It now says to keep 200 MHz.
+  - "CPU near 0% during an idle bus" was never measured, and is gone.
+  - The Pico W row said the Wi-Fi driver takes about 24 PIO instructions. Its programs take 4 to 6 (pico-sdk in arduino-pico 6.3.1).
+  - The Pico 2 (RP2350) "should work without changes". The library and every example compile for it; it has not been run on one.
+- **`USBPacket::timestamp_us` was documented as the capture time.** It is `micros()` when the decoder finished the packet: by the code, up to one buffer's fill time after the packet was on the bus in single-core mode and two in dual-core mode (2.73 and 5.46 ms at Full-Speed with 2048 words), and more when a core runs behind.
+- The `diagnostic` example printed check-mark symbols after PASS and FAIL, and compiled with three warnings: an unused parameter and two unused functions.
+
+### Changed
+- **Releases reach the registries without a workflow.** The Arduino Library Manager and PlatformIO's crawler each pick up a pushed tag whose `library.properties` version is new; v1.2.1 reached both within a day. The workflow that ran `pio pkg publish` on each GitHub release failed for v1.2.1 and is removed, and its token deleted: a manual publish would also take the package off the crawler for good. `extras/tools/verify_published.py` checks that each registry serves exactly the files of the tag. `AGENTS.md` describes the release step by step.
+- `src/usb_sniffer.pio.h` is pioasm output generated from `src/usb_sniffer.pio` (pioasm 2.3.0, the version installed with arduino-pico 6.3.1), instead of a hand-written copy. The state machine's initializer moved into the `.pio` file's `c-sdk` block.
+  - The PIO program is the same 22 instructions.
+  - The build no longer warns that `pio_program::pio_version` (and, on RP2350, `used_gpio_ranges`) has no initializer.
+- The README keeps the current measurements, each with its date and method, and adds a "Known issues" section. The older tables moved to `docs/VERIFICATION.md`, where every bench result is recorded.
+- `library.json` names the main header, and the PlatformIO package leaves out the maintainer files (`AGENTS.md`, `docs/`, `extras/`, dotfiles). The descriptions in `library.properties` and `library.json` say what the library does, without promises.
+
+### Added
+- **CI on every pull request**, with each job a required check on `main`:
+  - `gates`: `extras/tools/check_repo.py`, the repository gate (versions, CHANGELOG, the tag on a tag push, package contents, the README's PlatformIO block, a keyword for every public method, the Ângulo rules a machine can check, and no secret or personal e-mail address in a tracked file), its self-test, the host-side decoder test and Arduino Lint.
+  - `arduino`: `extras/tools/compile_all.sh`, which compiles 18 images (every example for the Pico and the Pico 2, two build variants and both bench sketches) on arduino-pico 4.0.0 and on the latest core, fails on any compiler warning in this repository's files, and checks that the PIO header is what pioasm writes.
+  - `platformio`: every example built the way the README says.
+- `AGENTS.md`, the maintainer manual (gates, bench, measuring, releasing), and `CLAUDE.md`, which points to it.
+- Pre-commit hooks, Dependabot for GitHub Actions, a `.mailmap` for commits made with a placeholder identity, and links to Discussions and to private security reports when opening an issue.
+- The test bench's README and scripts are in English.
+
+### Known issues
+- **SOF packets lost on a quiet bus.** With only SOFs on the bus, dual-core mode decoded 657 to 658 of 1,000 per second on 2026-11-25, with no counter showing the loss; about one per DMA buffer. Open, in discussion #2.
+- **Packets delivered twice under heavy overrun.** Runs with thousands of overruns (133 MHz and below) counted up to 100.6% of the packets Wireshark saw.
 
 ## [1.2.1] - 2026-11-25
 
@@ -67,3 +95,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Initial public release of `USBSnifferPIO_RP2040`: passive Low-Speed and Full-Speed USB 1.1 packet sniffer using RP2040 PIO, manual DMA ping-pong, full NRZI/unstuffing/CRC5/CRC16 decoder, callback API, and 6 example sketches.
+
+[Unreleased]: https://github.com/angeloINTJ/USBSnifferPIO_RP2040/compare/v1.2.2...HEAD
+[1.2.2]: https://github.com/angeloINTJ/USBSnifferPIO_RP2040/compare/v1.2.1...v1.2.2
+[1.2.1]: https://github.com/angeloINTJ/USBSnifferPIO_RP2040/compare/v1.2.0...v1.2.1
+[1.2.0]: https://github.com/angeloINTJ/USBSnifferPIO_RP2040/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/angeloINTJ/USBSnifferPIO_RP2040/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/angeloINTJ/USBSnifferPIO_RP2040/releases/tag/v1.0.0

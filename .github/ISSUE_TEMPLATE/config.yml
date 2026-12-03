@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Questions and bench results
+    url: https://github.com/angeloINTJ/USBSnifferPIO_RP2040/discussions
+    about: Ask about wiring, capture rates or the API, or share what you measured.
+  - name: Security report
+    url: https://github.com/angeloINTJ/USBSnifferPIO_RP2040/security/advisories/new
+    about: Report a vulnerability privately, before any public issue.

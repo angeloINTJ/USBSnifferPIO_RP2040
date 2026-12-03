@@ -25,7 +25,7 @@
  *   Each layer prints PASS / WARNING / FAIL.
  *   Look at the FIRST failure — everything downstream will also fail.
  *
- * @note Single-core only.  Does NOT use Core 1.
+ * @note Single-core only.  Does not use Core 1.
  * @note Baud rate: 115200.
  */
 
@@ -62,27 +62,7 @@ static void printSeparator(const char* title) {
 }
 
 static void printResult(const char* label, bool pass) {
-    Serial.printf("  >> %s: %s\n", label, pass ? "PASS ✓" : "FAIL ✗");
-}
-
-static const char* lineStateName(uint8_t raw2bit) {
-    switch (raw2bit) {
-        case 0b00: return "SE0";
-        case 0b01: return "D+=1 D-=0";
-        case 0b10: return "D+=0 D-=1";
-        case 0b11: return "SE1";
-        default:   return "???";
-    }
-}
-
-static const char* logicalStateName(uint8_t raw2bit, USBSpeed speed) {
-    if (raw2bit == 0b00) return "SE0";
-    if (raw2bit == 0b11) return "SE1(err)";
-    if (speed == USBSpeed::LOW_SPEED) {
-        return (raw2bit == 0b10) ? "J(idle)" : "K(active)";
-    } else {
-        return (raw2bit == 0b01) ? "J(idle)" : "K(active)";
-    }
+    Serial.printf("  >> %s: %s\n", label, pass ? "PASS" : "FAIL");
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -539,7 +519,7 @@ static void testLayer4_DataAnalysis() {
 /// @brief Packet count from decoder callback.
 static volatile uint32_t g_diag_pkt_count = 0;
 
-static void diagCallback(const USBPacket& pkt) {
+static void diagCallback(const USBPacket& /*pkt*/) {
     g_diag_pkt_count++;
 }
 

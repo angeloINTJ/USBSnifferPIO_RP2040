@@ -1,7 +1,6 @@
 /**
  * @file    USBSnifferPIO_RP2040.cpp
  * @brief   USBSnifferPIO with 0 ns gap 2-ch HW ping-pong DMA (4-slot ring) + Dual-Core decode.
- * @version 2.4.0
  * @license MIT
  *
  * @author Ângelo Moisés Alves
@@ -330,10 +329,12 @@ USBSnifferPIO::task() {
 
         /* The previous slot is the one DMA refills next (index rd_idx + 3). Its last
          * SNIFFER_DUALCORE_TAIL_WORDS words, read first, stay intact until the DMA
-         * reaches them, that many words before index rd_idx + 3 completes (~5.4 ms after
-         * next_slot completes at Full-Speed with 2048 words; 48 words are ~64 us). The
-         * overrun check fires when index rd_idx + 3 completes, so a core that starts that
-         * late is still decoding then and gets reported. */
+         * reaches them, that many words before index rd_idx + 3 completes (two buffer
+         * periods, ~5.4 ms, after next_slot completes at Full-Speed with 2048 words; 48
+         * words are ~64 us). The overrun check fires when index rd_idx + 3 completes, so a
+         * core that starts that late is still decoding then and gets reported. This is
+         * buffer timing, not how long Core 0 may stall: the bench lost packets when it
+         * stalled for 4 ms (docs/VERIFICATION.md, 2026-11-25). */
         _decoder.feedSamplesStriped(
             _dma_buf[slot], SNIFFER_DMA_BUF_WORDS,
             _dma_buf[next_slot], SNIFFER_DUALCORE_TAIL_WORDS,

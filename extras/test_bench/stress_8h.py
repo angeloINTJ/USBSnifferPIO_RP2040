@@ -65,7 +65,7 @@ STOP_REQUESTED = False
 def _handle_signal(signum: int, _frame: Any) -> None:
     global STOP_REQUESTED
     STOP_REQUESTED = True
-    print(f"\n[!] Sinal {signum} recebido — finalizando ciclo atual e salvando relatório...", flush=True)
+    print(f"\n[!] Signal {signum} received — finishing the current cycle and saving the report...", flush=True)
 
 
 # ── Hardware Discovery ─────────────────────────────────────────────────────
@@ -84,7 +84,7 @@ def find_pico2w_usbmon() -> Tuple[int, int]:
             m = re.match(r"Bus\s+(\d+)\s+Device\s+(\d+):", line)
             if m:
                 return int(m.group(1)), int(m.group(2))
-    raise RuntimeError("Pico 2 W (ID 2e8a:f00f) não encontrado via lsusb.")
+    raise RuntimeError("Pico 2 W (ID 2e8a:f00f) not found via lsusb.")
 
 
 # ── Raw Serial Helpers ─────────────────────────────────────────────────────
@@ -378,31 +378,31 @@ def write_report(
         by_prof[r["profile"]].append(r)
 
     lines: List[str] = []
-    lines.append("# Relatório de Estresse e Benchmark — USBSnifferPIO_RP2040")
+    lines.append("# Stress and benchmark report — USBSnifferPIO_RP2040")
     lines.append("")
-    lines.append("## Resumo da Execução")
+    lines.append("## Run summary")
     lines.append("")
-    lines.append(f"- **Início:** {start_time.strftime('%Y-%m-%d %H:%M:%S')}")
-    lines.append(f"- **Última atualização:** {now.strftime('%Y-%m-%d %H:%M:%S')} (**{elapsed_h:.2f} horas**)")
-    lines.append(f"- **Rodadas completas:** {rounds_done} ({len(rows)} ensaios executados)")
-    lines.append(f"- **Gerador (Pico 2 W):** `{gen_port}` (`usbmon{bus}`, `Dev {dev_addr}`)")
-    lines.append(f"- **Wireshark (`usbmon`):** {'Ativo' if has_wireshark else 'Desativado'}")
-    lines.append(f"- **Sniffer DUT (`USBSnifferPIO_RP2040`):** `{sniffer_port}`" if has_sniffer else "- **Sniffer DUT:** Não conectado (modo baseline Gerador + Wireshark)")
-    lines.append(f"- **Total de pacotes gerados (Host):** `{total_host_pkts:,}`")
+    lines.append(f"- **Start:** {start_time.strftime('%Y-%m-%d %H:%M:%S')}")
+    lines.append(f"- **Last update:** {now.strftime('%Y-%m-%d %H:%M:%S')} (**{elapsed_h:.2f} hours**)")
+    lines.append(f"- **Completed rounds:** {rounds_done} ({len(rows)} runs executed)")
+    lines.append(f"- **Generator (Pico 2 W):** `{gen_port}` (`usbmon{bus}`, `Dev {dev_addr}`)")
+    lines.append(f"- **Wireshark (`usbmon`):** {'Enabled' if has_wireshark else 'Disabled'}")
+    lines.append(f"- **Sniffer DUT (`USBSnifferPIO_RP2040`):** `{sniffer_port}`" if has_sniffer else "- **Sniffer DUT:** Not connected (baseline mode: generator + Wireshark)")
+    lines.append(f"- **Total packets generated (Host):** `{total_host_pkts:,}`")
     if has_wireshark:
-        lines.append(f"- **Total de pacotes capturados (Wireshark):** `{total_ws_pkts:,}`")
+        lines.append(f"- **Total packets captured (Wireshark):** `{total_ws_pkts:,}`")
     if has_sniffer:
         overall_pct = (100.0 * total_snif_pkts / total_host_pkts) if total_host_pkts else 0.0
-        lines.append(f"- **Total de pacotes do gerador decodificados (Sniffer):** `{total_snif_pkts:,}` (**{overall_pct:.2f}%**)")
+        lines.append(f"- **Total generator packets decoded (Sniffer):** `{total_snif_pkts:,}` (**{overall_pct:.2f}%**)")
     lines.append("")
 
-    lines.append("## Resultados Agregados por Perfil")
+    lines.append("## Aggregated results by profile")
     lines.append("")
     if has_sniffer:
-        lines.append("| Perfil | Ensaios | Taxa Média (pkt/s) | Host Pkts (Perdas) | Wireshark Pkts (Perdas) | Sniffer Pkts | Taxa Captura Sniffer | CRC / SYNC / Stuff / Ovf |")
+        lines.append("| Profile | Runs | Mean rate (pkt/s) | Host Pkts (lost) | Wireshark Pkts (lost) | Sniffer Pkts | Sniffer capture rate | CRC / SYNC / Stuff / Ovf |")
         lines.append("| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
     else:
-        lines.append("| Perfil | Ensaios | Taxa Média (pkt/s) | Throughput (KB/s) | Host Pkts (Perdas) | Wireshark Pkts (Perdas) |")
+        lines.append("| Profile | Runs | Mean rate (pkt/s) | Throughput (KB/s) | Host Pkts (lost) | Wireshark Pkts (lost) |")
         lines.append("| :--- | ---: | ---: | ---: | ---: | ---: |")
 
     for prof in TEST_PROFILES:
@@ -435,11 +435,11 @@ def write_report(
             )
 
     lines.append("")
-    lines.append("## Arquivos de Dados Brutos")
+    lines.append("## Raw data files")
     lines.append("")
-    lines.append("- `results.csv` — série temporal completa (1 linha por ensaio)")
-    lines.append("- `results.jsonl` — log estruturado em JSON Lines")
-    lines.append("- `fail_pcaps/` — capturas `.pcapng` preservadas automaticamente quando há anomalia (máx. 20)")
+    lines.append("- `results.csv` — full time series (1 row per run)")
+    lines.append("- `results.jsonl` — structured log in JSON Lines")
+    lines.append("- `fail_pcaps/` — `.pcapng` captures kept automatically when an anomaly occurs (up to 20)")
     lines.append("")
 
     (out_dir / "REPORT.md").write_text("\n".join(lines), encoding="utf-8")
@@ -463,7 +463,7 @@ def main() -> None:
 
     gen_port = args.gen or find_pico2w_port()
     if not gen_port:
-        print("ERRO: Pico 2 W não encontrado em /dev/serial/by-id/. Informe com --gen /dev/ttyACM2.")
+        print("ERROR: Pico 2 W not found in /dev/serial/by-id/. Specify the port with --gen /dev/ttyACM2.")
         sys.exit(1)
 
     bus, dev_addr = find_pico2w_usbmon()
@@ -478,13 +478,13 @@ def main() -> None:
     tmp_pcap = out_dir / "_current.pcapng"
 
     print("╔══════════════════════════════════════════════════════════════╗")
-    print("║   USBSnifferPIO_RP2040 — Suite de Estresse Contínuo (8h)     ║")
+    print("║   USBSnifferPIO_RP2040 — Continuous stress suite (8h)        ║")
     print("╚══════════════════════════════════════════════════════════════╝")
-    print(f"  Gerador (Pico 2 W) : {gen_port} (Bus {bus}, Dev {dev_addr})")
-    print(f"  Sniffer DUT        : {args.sniffer or 'NÃO CONECTADO (baseline Host + Wireshark)'}")
-    print(f"  Wireshark (usbmon) : {'ATIVO' if enable_ws else 'DESATIVADO'}")
-    print(f"  Meta               : {f'{args.rounds} rodada(s)' if args.rounds > 0 else f'{args.hours:.2f} horas'}")
-    print(f"  Saída              : {out_dir}\n", flush=True)
+    print(f"  Generator (Pico 2 W) : {gen_port} (Bus {bus}, Dev {dev_addr})")
+    print(f"  Sniffer DUT          : {args.sniffer or 'Not connected (baseline Host + Wireshark)'}")
+    print(f"  Wireshark (usbmon)   : {'Enabled' if enable_ws else 'Disabled'}")
+    print(f"  Target               : {f'{args.rounds} round(s)' if args.rounds > 0 else f'{args.hours:.2f} hours'}")
+    print(f"  Output               : {out_dir}\n", flush=True)
 
     gen_fd = open_serial_raw(gen_port)
     sniffer_fd = None
@@ -492,9 +492,9 @@ def main() -> None:
         sniffer_fd = open_serial_raw(args.sniffer)
         pong = sniffer_cmd(sniffer_fd, b"P", timeout_s=1.5)
         if "PONG" not in pong:
-            print(f"AVISO: Sniffer em {args.sniffer} não respondeu PONG (recebido: {pong!r}). Continuando mesmo assim...")
+            print(f"WARNING: Sniffer on {args.sniffer} did not reply PONG (received: {pong!r}). Continuing anyway...")
         else:
-            print(f"  [OK] Sniffer DUT respondeu PONG em {args.sniffer}", flush=True)
+            print(f"  [OK] Sniffer DUT replied PONG on {args.sniffer}", flush=True)
 
     csv_path = out_dir / "results.csv"
     jsonl_path = out_dir / "results.jsonl"
@@ -527,7 +527,7 @@ def main() -> None:
                     break
 
                 round_idx += 1
-                print(f"\n── Rodada {round_idx} ({dt.datetime.now().strftime('%H:%M:%S')}) ──", flush=True)
+                print(f"\n── Round {round_idx} ({dt.datetime.now().strftime('%H:%M:%S')}) ──", flush=True)
 
                 for prof in TEST_PROFILES:
                     if STOP_REQUESTED:
@@ -538,7 +538,7 @@ def main() -> None:
                             prof, round_idx, tmp_pcap, enable_ws,
                         )
                     except Exception as exc:
-                        print(f"  [ERRO] {prof['id']}: {exc}", flush=True)
+                        print(f"  [ERROR] {prof['id']}: {exc}", flush=True)
                         continue
 
                     rows.append(row)
@@ -578,7 +578,7 @@ def main() -> None:
         if sniffer_fd is not None:
             os.close(sniffer_fd)
         write_report(out_dir, rows, start_dt, sniffer_fd is not None, enable_ws, gen_port, args.sniffer, bus, dev_addr)
-        print(f"\n=== Concluído! Relatório salvo em: {out_dir / 'REPORT.md'} ===", flush=True)
+        print(f"\n=== Done. Report saved to: {out_dir / 'REPORT.md'} ===", flush=True)
 
 
 if __name__ == "__main__":

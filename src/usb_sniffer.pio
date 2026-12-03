@@ -15,7 +15,6 @@
 ; the pioasm bundled with arduino-pico (tools/pqt-pioasm):
 ;   pioasm -o c-sdk usb_sniffer.pio usb_sniffer.pio.h
 ; @author Ângelo Moisés Alves
-; @version 2.0.0
 ;
 
 .program usb_sniffer

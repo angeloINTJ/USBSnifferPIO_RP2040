@@ -1,7 +1,6 @@
 /**
  * @file    USBProtocol.h
  * @brief   USB 1.1 protocol definitions, packet structures, and CRC routines.
- * @version 1.0.0
  * @license MIT
  *
  * @details
@@ -145,7 +144,7 @@ static inline USBPacketType classifyPID(uint8_t pid4) {
  */
 struct USBPacket {
     /* ── Metadata ────────────────────────────────────────────── */
-    uint32_t      timestamp_us;    ///< Capture instant (micros())
+    uint32_t      timestamp_us;    ///< micros() when the decoder finished the packet (decode time, not bus time)
     USBPacketType type;            ///< High-level classification
     bool          crc_valid;       ///< @c true if CRC matches
 
