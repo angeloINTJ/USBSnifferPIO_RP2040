@@ -1,0 +1,54 @@
+# Pre-commit hooks. Install once:
+#
+#     pip install pre-commit && pre-commit install
+#
+# The same checks run in CI (.github/workflows/build.yml); here they answer in
+# the second a commit takes instead of the minutes a workflow takes. The
+# compile of every sketch and the PlatformIO build stay out: a hook that takes
+# minutes is a hook people skip. Run extras/tools/compile_all.sh before a push.
+#
+# src/usb_sniffer.pio.h is excluded from every hook: pioasm writes it, ending
+# with a blank line, and end-of-file-fixer would rewrite it into something
+# pioasm does not write, which the pioasm check in CI then rejects.
+
+exclude: ^src/usb_sniffer\.pio\.h$
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: mixed-line-ending
+        args: ["--fix=lf"]
+      - id: check-yaml
+      - id: check-json
+      - id: check-merge-conflict
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+      - id: detect-private-key
+      - id: check-added-large-files
+        args: ["--maxkb=512"]
+
+  - repo: local
+    hooks:
+      - id: check-repo
+        name: repository gate (versions, CHANGELOG, package, docs, secrets)
+        entry: python3 extras/tools/check_repo.py
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: check-repo-self-test
+        name: repository gate self-test
+        entry: python3 extras/tools/test_check_repo.py
+        language: system
+        pass_filenames: false
+        files: ^extras/tools/(check_repo|test_check_repo)\.py$
+
+      - id: host-test
+        name: host-side decoder test (about 3 s)
+        entry: make -C extras/host_test
+        language: system
+        pass_filenames: false
+        files: ^(src/|extras/host_test/)
