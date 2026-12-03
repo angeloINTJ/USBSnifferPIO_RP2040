@@ -14,15 +14,16 @@
  *   USB cable D+  ──[100Ω]──► GP2
  *   USB cable D-  ──[100Ω]──► GP3
  *   USB cable GND ───────────► Pico GND
- *   (Do NOT connect VBUS!)
+ *   (Do not connect VBUS.)
  *
  * ## Important
  *
- *   In Dual-Core mode, keep Core 0 non-blocking: taskCore0() must run at
- *   least every 3 ms with the default 2048-word buffers, or every 1.5 ms with
- *   SNIFFER_DMA_BUF_WORDS=1024. On the bench (2026-11-25, 200 MHz, top rate)
- *   blocking Core 0 for that long every 200 ms lost no packet; 4 ms and 2 ms
- *   did. Print periodic summaries instead of printing every packet.
+ *   In Dual-Core mode, keep Core 0 non-blocking: keep each pause between
+ *   taskCore0() calls under 3 ms with the default 2048-word buffers, or
+ *   1.5 ms with SNIFFER_DMA_BUF_WORDS=1024. On the bench (2026-11-25,
+ *   200 MHz, top rate) single pauses that long, one every 200 ms, lost no
+ *   packet; 4 ms and 2 ms did. Print periodic summaries instead of printing
+ *   every packet.
  */
 
 #include <USBSnifferPIO_RP2040.h>

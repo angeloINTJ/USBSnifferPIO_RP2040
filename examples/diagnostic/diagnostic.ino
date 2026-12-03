@@ -25,7 +25,7 @@
  *   Each layer prints PASS / WARNING / FAIL.
  *   Look at the FIRST failure — everything downstream will also fail.
  *
- * @note Single-core only.  Does NOT use Core 1.
+ * @note Single-core only.  Does not use Core 1.
  * @note Baud rate: 115200.
  */
 

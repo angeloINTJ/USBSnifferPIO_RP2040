@@ -35,6 +35,7 @@ import argparse
 import fnmatch
 import gzip
 import hashlib
+import http.client
 import io
 import json
 import os
@@ -46,6 +47,7 @@ import tempfile
 import urllib.error
 import urllib.request
 import zipfile
+import zlib
 
 ARDUINO_INDEX = "https://downloads.arduino.cc/libraries/library_index.json.gz"
 PIO_API = "https://api.registry.platformio.org/v3/packages/{owner}/library/{name}"
@@ -55,6 +57,13 @@ PIO_API = "https://api.registry.platformio.org/v3/packages/{owner}/library/{name
 PIO_OWNER = "angelointj"
 
 OK, MISMATCH, ABSENT, ERROR = "ok", "mismatch", "absent", "error"
+
+# Everything a download or an archive can raise when the network or the server
+# misbehaves. A truncated answer is an http.client.HTTPException or, inside
+# gzip, an EOFError or zlib.error, none of which is an OSError: uncaught, they
+# ended the run with a traceback and exit 1, which means "the files differ".
+FETCH_ERRORS = (urllib.error.URLError, http.client.HTTPException, OSError, EOFError, zlib.error,
+                ValueError, zipfile.BadZipFile)
 
 
 def git(repo, *args, binary=False):
@@ -86,7 +95,13 @@ def read_tree(root):
 def tag_tree(repo, tag, dest):
     data = git(repo, "archive", "--format=tar", tag, binary=True)
     with tarfile.open(fileobj=io.BytesIO(data)) as tar:
-        tar.extractall(dest, filter="data")
+        # The "data" filter exists from Python 3.12 (and 3.10.12, 3.11.4); the
+        # archive is git's own output for a local tag, so older Pythons extract
+        # it without one.
+        if hasattr(tarfile, "data_filter"):
+            tar.extractall(dest, filter="data")
+        else:
+            tar.extractall(dest)
     return read_tree(dest)
 
 
@@ -112,16 +127,16 @@ def fetch(url):
 def check_arduino(name, version, expected):
     try:
         index = json.loads(gzip.decompress(fetch(ARDUINO_INDEX)))
-    except (urllib.error.URLError, OSError, ValueError) as exc:
-        return ERROR, [f"arduino: could not read the library index: {exc}"]
+    except FETCH_ERRORS as exc:
+        return ERROR, [f"arduino: could not read the library index: {exc!r}"]
     entries = [lib for lib in index.get("libraries", []) if lib.get("name") == name and lib.get("version") == version]
     if not entries:
         return ABSENT, [f"arduino: {name} {version} is not in the library index yet"]
     entry = entries[0]
     try:
         archive = fetch(entry["url"])
-    except (urllib.error.URLError, OSError) as exc:
-        return ERROR, [f"arduino: could not download {entry['url']}: {exc}"]
+    except FETCH_ERRORS as exc:
+        return ERROR, [f"arduino: could not download {entry['url']}: {exc!r}"]
     findings = []
     if len(archive) != int(entry.get("size", -1)):
         findings.append(f"arduino: the zip is {len(archive)} bytes, the index says {entry.get('size')}")
@@ -129,13 +144,18 @@ def check_arduino(name, version, expected):
     if algo != "SHA-256" or hashlib.sha256(archive).hexdigest() != digest.lower():
         findings.append("arduino: the zip's SHA-256 is not the one in the index")
     served = {}
-    with zipfile.ZipFile(io.BytesIO(archive)) as zf:
-        for info in zf.infolist():
-            if info.is_dir():
-                continue
-            # Every path sits under one folder, "<name>-<version>/".
-            rel = info.filename.split("/", 1)[1] if "/" in info.filename else info.filename
-            served[rel] = zf.read(info)
+    try:
+        with zipfile.ZipFile(io.BytesIO(archive)) as zf:
+            for info in zf.infolist():
+                if info.is_dir():
+                    continue
+                # Every path sits under one folder, "<name>-<version>/".
+                rel = info.filename.split("/", 1)[1] if "/" in info.filename else info.filename
+                served[rel] = zf.read(info)
+    except FETCH_ERRORS as exc:
+        if findings:
+            return MISMATCH, findings + [f"arduino: the zip does not open: {exc!r}"]
+        return ERROR, [f"arduino: the zip does not open: {exc!r}"]
     want = {p: b for p, b in expected.items() if not any(part.startswith(".") for part in p.split("/"))}
     findings += compare("arduino", want, served)
     return (MISMATCH if findings else OK), findings or [f"arduino: {name} {version} matches the tag ({len(served)} files)"]
@@ -157,8 +177,8 @@ def check_platformio(name, version, expected, manifest, owner):
         if exc.code == 404:
             return ABSENT, [f"platformio: no package {owner}/{name} in the registry"]
         return ERROR, [f"platformio: the registry answered {exc.code} for {url}"]
-    except (urllib.error.URLError, OSError, ValueError) as exc:
-        return ERROR, [f"platformio: could not read {url}: {exc}"]
+    except FETCH_ERRORS as exc:
+        return ERROR, [f"platformio: could not read {url}: {exc!r}"]
     if version not in [v.get("name") for v in package.get("versions", [])]:
         return ABSENT, [f"platformio: {owner}/{name} has no version {version} yet"]
     pio = shutil.which("pio") or shutil.which("platformio")
@@ -212,10 +232,18 @@ def main():
     try:
         expected = read_tree(args.tree) if args.tree else tag_tree(args.repo, args.tag, work)
         results = []
+        checks = []
         if args.registry in ("arduino", "all"):
-            results.append(check_arduino(name, version, expected))
+            checks.append(("arduino", lambda: check_arduino(name, version, expected)))
         if args.registry in ("platformio", "all"):
-            results.append(check_platformio(name, version, expected, manifest, args.pio_owner))
+            checks.append(("platformio", lambda: check_platformio(name, version, expected, manifest, args.pio_owner)))
+        for label, check in checks:
+            # Anything not foreseen above is "could not check" (exit 3), never a
+            # traceback, whose exit 1 would read as "the files differ".
+            try:
+                results.append(check())
+            except Exception as exc:  # noqa: BLE001 - reported, not swallowed
+                results.append((ERROR, [f"{label}: the check stopped on {exc!r}"]))
     finally:
         shutil.rmtree(work, ignore_errors=True)
 

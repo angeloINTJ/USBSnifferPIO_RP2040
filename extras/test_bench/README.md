@@ -93,4 +93,4 @@ After every round the script updates `extras/test_bench/results/stress_<date_tim
 - `results.jsonl`: the same runs as JSON Lines, with every counter.
 - `fail_pcaps/`: up to 20 `.pcapng` captures kept when the host or Wireshark saw an anomaly.
 
-The capture rate in `REPORT.md` divides by the count the host program read, and at the top rate the host misses about 5 or 6 packets per round that Wireshark sees. To score the sniffer, add up `snif_gen_seen` against `ws_pkts` in `results.jsonl`.
+The capture rate in `REPORT.md` divides by the count the host program read, and at the top rate the host misses 5 to 6 packets per round that Wireshark sees. To score the sniffer, add up `snif_gen_seen` against `ws_pkts` in `results.jsonl`.

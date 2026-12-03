@@ -145,7 +145,7 @@ void setup1() {
 void loop1()  { sniffer.task(); }        // Core 1 decodes even DMA buffers
 ```
 
-In dual-core mode, Core 0 must call `taskCore0()` at least every 3 ms with the default buffers, or every 1.5 ms with `SNIFFER_DMA_BUF_WORDS=1024` (see [Measured performance](#measured-performance)). Keep blocking work, such as printing every packet, out of Core 0's loop.
+In dual-core mode, keep every pause between two `taskCore0()` calls under 3 ms with the default buffers, or 1.5 ms with `SNIFFER_DMA_BUF_WORDS=1024`. On the bench, single pauses that long, one every 200 ms, lost no packet, and longer ones did; frequent pauses were not measured (see [Measured performance](#measured-performance)). Keep blocking work, such as printing every packet, out of Core 0's loop.
 
 ## Examples
 
@@ -270,7 +270,7 @@ Below 200 MHz the margin runs out, so keep the default clock. Figures above 100%
 | **Pico W Wi-Fi (CYW43)** | If `begin()` returns `false`, pass the other PIO block | The Wi-Fi driver loads a 4- to 6-instruction SPI program (pico-sdk in arduino-pico 6.3.1, read 2026-12-03), so the 22-instruction sniffer fits beside it. Wi-Fi running together with the sniffer was not tested. |
 | **NeoPixel / WS2812** | NeoPixel on `pio0`, sniffer on `pio1` (default) | The WS2812 program is 4 instructions, so both fit in one block too. |
 | **`DHT22PIO_RP2040`** | DHT22 on `pio0`, sniffer on `pio1` (default) | 17 + 22 = 39 instructions, more than a block's 32. |
-| **Blocking work on Core 0** (Wi-Fi HTTP, SD card, I2C display, heavy `Serial`) | Single-core mode | In dual-core mode, Core 0 must call `taskCore0()` every 3 ms (2048-word buffers) or 1.5 ms (1024). If it cannot, stay in single-core mode, at Low-Speed or with Full-Speed losses. |
+| **Blocking work on Core 0** (Wi-Fi HTTP, SD card, I2C display, heavy `Serial`) | Single-core mode | In dual-core mode, keep each pause between `taskCore0()` calls under 3 ms (2048-word buffers) or 1.5 ms (1024). If Core 0 cannot, stay in single-core mode, at Low-Speed or with Full-Speed losses. |
 | **Tight RAM** (Pico W with Wi-Fi and TLS) | `SNIFFER_DMA_BUF_WORDS 1024` | 16 KB of DMA buffers instead of 32 KB; no packet lost at 200 MHz in dual-core mode on 2026-11-25, with half the time for Core 0. |
 
 ## Resource usage
@@ -286,7 +286,7 @@ Below 200 MHz the margin runs out, so keep the default clock. Figures above 100%
 
 ## Requirements
 
-- **Board:** Raspberry Pi Pico (RP2040), the board the bench runs on. The Pico W has the same chip. For the Pico 2 (RP2350) the library and every example compile (arduino-pico 4.0.0 and 6.3.1, 2026-12-03), but it has not been run on one.
+- **Board:** Raspberry Pi Pico (RP2040), the board the bench runs on. The Pico W has the same chip, but the library has not been run on one. For the Pico 2 (RP2350) the library and every example compile (arduino-pico 4.0.0 and 6.3.1, 2026-12-03), but it has not been run on one.
 - **Core:** [arduino-pico](https://github.com/earlephilhower/arduino-pico) 4.0 or later. CI compiles every sketch on 4.0.0 and on the latest release; 3.9.5 (pico-sdk 1.5.1) does not compile the library.
 - **PIO:** one free state machine and 22 free instruction slots on `pio0` or `pio1`.
 - **DMA:** two free channels, and a share of `DMA_IRQ_1` (or `DMA_IRQ_0`, see `SNIFFER_DMA_IRQ_INDEX`).
@@ -296,7 +296,7 @@ Below 200 MHz the margin runs out, so keep the default clock. Figures above 100%
 - **SOF packets lost on a quiet bus.** With only SOF packets on the bus (one per millisecond), dual-core mode decoded 657 to 658 of the 1,000 SOFs per second on 2026-11-25, and no counter showed the loss; v1.2.0 decoded 634. The loss is close to one SOF per DMA buffer (366 buffers per second at Full-Speed with 2048 words), which points at buffer handling. Traffic with idle stretches between packets, such as a keyboard polled once per frame, may lose packets the same way; that was not measured. The stress bench never showed it because its host keeps the bus busy. Under investigation in [discussion #2](https://github.com/angeloINTJ/USBSnifferPIO_RP2040/discussions/2).
 - **Packets delivered twice under heavy overrun.** When the DMA ring overruns thousands of times in a run (at 133 MHz and below on 2026-11-25), the same packet can reach the callback twice: counts reached 100.6% of what Wireshark saw.
 - **Single-core mode at Full-Speed** captured 75 to 80% of packets at 200 MHz (2026-11-25). Use dual-core mode.
-- **Timestamps are decode times.** `timestamp_us` is read when the decoder finishes the packet. A buffer is decoded only once it is full, so the timestamp trails the bus by up to one buffer's fill time (2.73 ms at Full-Speed with 2048-word buffers), and by more when a core runs behind.
+- **Timestamps are decode times.** `timestamp_us` is read when the decoder finishes the packet. In single-core mode a buffer is decoded once it is full; in dual-core mode, once the next one is full too, because each core finishes its last packet in the next buffer. So the timestamp trails the bus by up to one buffer's fill time in single-core mode and two in dual-core mode (2.73 and 5.46 ms at Full-Speed with 2048-word buffers), and by more when a core runs behind. These delays follow from the code; they were not measured.
 - **Error counters in dual-core mode** are exact for valid traffic. With a corrupted stream, an error in a packet that crosses a buffer boundary can be counted by both cores, and after a stretch with no SE0 and no run of 10 J symbols, where a core can resynchronize at a buffer boundary, packets and errors up to the next such point can be missed.
 
 ## Limitations
@@ -312,7 +312,7 @@ Below 200 MHz the margin runs out, so keep the default clock. Figures above 100%
 Yes. NeoPixel libraries usually take `pio0`; the sniffer defaults to `pio1` and claims a free state machine. If a block lacks 22 free instruction slots, `begin()` returns `false`: pass the other one as `pio_instance`.
 
 **Does it work on the Pico W?**
-The Pico W has the same RP2040, so capture works the same way. Running Wi-Fi at the same time was not tested; see the coexistence table.
+It has the same RP2040, so it should capture the same way, but the library has not been run on a Pico W, with or without Wi-Fi. See the coexistence table for the Wi-Fi driver's PIO use.
 
 **Why not use the RP2040's own USB controller?**
 It can only be a host or a device on a bus. It cannot watch a bus it is not part of, which is what tapping D+ and D- with the PIO does.

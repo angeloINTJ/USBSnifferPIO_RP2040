@@ -46,8 +46,9 @@ jobs:
 
       # Versions in library.properties, library.json and the CHANGELOG, the tag
       # on a tag push, what the PlatformIO package leaves out, the README's
-      # PlatformIO block, the Ângulo rules a machine can check, and no secret or
-      # e-mail address in a tracked file.
+      # PlatformIO block, a keyword for every public method, the Ângulo rules a
+      # machine can check, and no secret or personal e-mail address in a tracked
+      # file.
       - name: Repository gate
         run: python3 extras/tools/check_repo.py
 

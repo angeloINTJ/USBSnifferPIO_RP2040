@@ -9,7 +9,7 @@ This document is **Living**: a new measurement gets a new entry at the top, and 
 - **Generator:** a Raspberry Pi Pico 2 W running `extras/test_bench/pico2w_usb_generator`, sending numbered Full-Speed bulk packets (`0xA5 0x5A` and a sequence number) at a set rate.
 - **Reference:** Wireshark (`usbmon`) on the Linux host, which sees every packet the host receives.
 - **Device under test:** a Raspberry Pi Pico (RP2040) running `extras/test_bench/sniffer_bench_dut`, tapping D+ and D- on GP2 and GP3 through 100 Ω.
-- **Score:** packets the sniffer decoded over packets Wireshark saw. Runs before 2026-11-25 divided by the count the host program read instead, which misses about 6 packets per round at the top rate, so their top-rate figures read slightly high.
+- **Score:** packets the sniffer decoded over packets Wireshark saw. Runs before 2026-11-25 divided by the count the host program read instead, which misses 5 to 6 packets per round at the top rate, so their top-rate figures read slightly high.
 - **Profiles:** P1 to P5 send 16-byte packets at 10, 100, 500, 1,000 and 5,000 per second; P6 and P7 send 64 bytes of `0xFF` (most bit stuffing) and of `0x00` (most transitions) at 1,000 per second; P8 sends 64-byte packets as fast as the generator can (about 9,870 per second). P9 does the same with `0xFF` (about 9,740 per second); it is a custom profile, run on 2026-11-25 and not in `stress_8h.py`'s default list (AGENTS.md says how to add one without editing the script).
 - **Limits of the bench:** one device, Full-Speed only, and a host that polls the generator without pause, so the bus is never idle (about 71,000 packets per second counting tokens and NAKs). The generator's top rate is about half of what Full-Speed allows (19 bulk packets of 64 bytes per 1 ms frame).
 
@@ -57,11 +57,11 @@ This document is **Living**: a new measurement gets a new entry at the top, and 
 | 120 MHz | 199,430 | 61,637 | 88.9–93.7% | 68.6% | 65.1% | 4,875 / 4,856 |
 | 100 MHz | 199,472 | 85,006 | 70.3–77.5% | 57.0% | 54.1% | 4,741 / 4,722 |
 
-The margin at 200 MHz is under 12%: 176 MHz already loses packets in P9. Figures above 100% are packets delivered twice while the ring overruns (README, "Known issues"). This sweep replaces the 2026-11-24 v1.2.0 rows below for 120 to 176 MHz, which were scored against the host count and had no P9.
+The margin at 200 MHz is under 12%: 176 MHz already loses packets in P9. At 133 MHz, P1 and P2 counted 100.3% and 100.6%; the DUT counts every generator packet it decodes, duplicates included, so a count near 100% under heavy overrun does not rule out losses. From 128 MHz down, packets were lost even at 10 per second (P1: 98.3% at 128 MHz, 70.3% at 100 MHz). Figures above 100% are packets delivered twice while the ring overruns (README, "Known issues"). This sweep replaces the 2026-11-24 v1.2.0 rows below for 120 to 176 MHz, which were scored against the host count and had no P9.
 
 **Core 0 blocked** (v1.2.1, dual-core, 200 MHz, a DUT build that busy-waits on Core 0 once every 200 ms, P8 and P9, 3 rounds, about 181,100 packets per setting):
 
-| Block | 2048 words: lost | Overruns | 1024 words: lost | Overruns |
+| Block | 2048 words: lost | Overruns (P8 + P9) | 1024 words: lost | Overruns (P8 + P9) |
 |------:|-----------------:|---------:|-----------------:|---------:|
 | 0 | 0 | 0 | 0 | 6 |
 | 0.5 ms | | | 0 | 82 |

@@ -25,11 +25,11 @@ make -C extras/host_test                  # decoder regression test, about 3 s
 extras/tools/compile_all.sh               # 18 images, no compiler warning in this repository's files
 ```
 
-`pre-commit install` (see `.pre-commit-config.yaml`) runs the first three on every commit.
+`pre-commit install` (see `.pre-commit-config.yaml`) runs the gate on every commit, and the self-test and the host test when their files change.
 
 What each gate holds, and why:
 
-- **`check_repo.py`.** The version in `library.properties` and `library.json`, and a CHANGELOG section with its link for it: the two registries read different files, and a mismatch would publish two different versions. The PlatformIO package leaves out everything that is not the library. The README's `platformio.ini` names the same platform CI builds with. No emoji used as an icon, no flat (gradient) badge, no e-mail address other than a noreply one, no token or key. The gate never prints what it found, only where: a public CI log must not publish it.
+- **`check_repo.py`.** The version in `library.properties` and `library.json`, and a CHANGELOG section with its link for it: the two registries read different files, and a mismatch would publish two different versions. The PlatformIO package leaves out everything that is not the library. The README's `platformio.ini` names the same platform CI builds with. Every public method of `USBSnifferPIO` has a line in `keywords.txt`. No emoji used as an icon, no flat (gradient) badge, no token or key, and no e-mail address except GitHub noreply ones, the reserved example domains and `git@github.com`. The gate never prints what it found, only where: a public CI log must not publish it.
 - **`compile_all.sh`.** Every example for the Pico and the Pico 2, the two build-flag variants the README documents, and both bench sketches. A warning in `src/`, `examples/` or `extras/` fails it: v1.2.1's hand-written PIO header warned in every sketch, and nobody saw it. Each image starts from an empty build folder, because an object that is not recompiled prints no warning.
 - **pioasm check** (CI, latest core). `src/usb_sniffer.pio.h` must be byte for byte what pioasm writes from `src/usb_sniffer.pio`.
 
@@ -56,7 +56,7 @@ Single-core Full-Speed at 200 MHz already captures only 75 to 80%, so two cycles
 
 ## 3. Measuring without being fooled
 
-- **Score against Wireshark, not the host program.** `stress_8h.py` prints a capture rate against the count the host program read, and at the top rate the host misses about 5 or 6 packets per round. Compare the sniffer's `snif_gen_seen` with Wireshark's `ws_pkts` in `results.jsonl`.
+- **Score against Wireshark, not the host program.** `stress_8h.py` prints a capture rate against the count the host program read, and at the top rate the host misses 5 to 6 packets per round. Compare the sniffer's `snif_gen_seen` with Wireshark's `ws_pkts` in `results.jsonl`.
 - **Know what the bench does not exercise.** The generator tops out at about 9,900 packets of 64 bytes per second, half of what Full-Speed allows. The host polls the generator without pause, so the bus is never idle: the stress runs could not show the quiet-bus SOF loss. Low-Speed and buses with several devices were never measured.
 - **`fifo_overruns` rises before packets are lost.** It is the early warning; a run with overruns and no loss is close to its limit.
 - **A count above 100% is a bug, not a good run:** packets delivered twice under heavy overrun.
@@ -85,8 +85,8 @@ Single-core Full-Speed at 200 MHz already captures only 75 to 80%, so two cycles
 
 Neither registry is published to by hand. Both copy a pushed tag whose `library.properties` version is new:
 
-- **Arduino Library Manager:** the indexer checks the repositories in Arduino's `library-registry` about once an hour. v1.2.1, pushed at 11:33 (−03:00) on 2026-11-25, was in `arduino-cli lib search` at 13:00. Its zip leaves out dotfiles. The indexer's log for this library: <https://downloads.arduino.cc/libraries/logs/github.com/angeloINTJ/USBSnifferPIO_RP2040/>.
-- **PlatformIO:** a crawler mirrors the libraries in Arduino's registry about every 24 hours, under the owner `angelointj` it took from the GitHub handle; v1.2.1 appeared 10 to 22 hours after its tag. Its package is the tag minus `library.json`'s `export.exclude`. Two tags within one day give one version: 1.1.0 was skipped.
+- **Arduino Library Manager:** the indexer checks the repositories in Arduino's `library-registry`. v1.2.1, pushed at 11:33 (−03:00) on 2026-11-25, was in `arduino-cli lib search` at 13:00, about 1.5 hours later. Its zip leaves out dotfiles. The indexer's log for this library: <https://downloads.arduino.cc/libraries/logs/github.com/angeloINTJ/USBSnifferPIO_RP2040/>.
+- **PlatformIO:** a crawler mirrors the libraries in Arduino's registry about every 24 hours, under the owner `angelointj` it took from the GitHub handle; v1.2.1 was not there 10 hours after its tag, and the registry's record of the package was updated 22 hours after it (PlatformIO staff say the crawler checks every 24 hours, community.platformio.org/t/48225). Its package is the tag minus `library.json`'s `export.exclude`. Two tags within one day give one version: 1.1.0 was skipped.
 
 Steps:
 

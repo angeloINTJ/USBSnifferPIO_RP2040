@@ -70,7 +70,7 @@ FIXTURE = {
         "## [1.2.2] - 2026-12-03\n"
         "\n"
         "### Fixed\n"
-        "- One fix, described in an arrow: v1.2.1 → v1.2.2.\n"
+        "- One fix, described in an arrow: v1.2.1 \u2192 v1.2.2.\n"
         "\n"
         "## [1.2.1] - 2026-11-25\n"
         "\n"
@@ -92,7 +92,7 @@ FIXTURE = {
         "[![CI](https://img.shields.io/github/actions/workflow/status/angeloINTJ/USBSnifferPIO_RP2040/build.yml"
         "?branch=main&label=CI&style=flat-square&labelColor=5f5b54)](x)\n"
         "\n"
-        "Box drawing is not an icon: ┌──┐ and → arrows are text.\n"
+        "Box drawing is not an icon: \u250c\u2500\u2500\u2510 and \u2192 arrows are text.\n"
         "Commits use 117550822+angeloINTJ@users.noreply.github.com; clone with git@github.com:angeloINTJ/x.git.\n"
         "\n"
         "## Installation\n"
@@ -146,7 +146,7 @@ FIXTURE = {
         "#pragma once\n"
     ),
     "examples/basic/basic.ino": 'void setup() { Serial.println("PASS"); }\nvoid loop() {}\n',
-    "extras/test_bench/OPTIMIZATION_LOG.md": "# Snapshot\n\nA snapshot may keep its ✓ marks.\n",
+    "extras/test_bench/OPTIMIZATION_LOG.md": "# Snapshot\n\nA snapshot may keep its \u2713 marks.\n",
     ".github/workflows/build.yml": (
         "name: CI\n"
         "jobs:\n"
@@ -209,8 +209,8 @@ failures = []
 skipped = []
 
 
-def case(name, mutate=None, rule=None, args=(), env=None, forbid_in_output=()):
-    """rule=None: the gate must pass. Otherwise exactly one finding, from rule."""
+def case(name, mutate=None, rule=None, args=(), env=None, forbid_in_output=(), count=1):
+    """rule=None: the gate must pass. Otherwise exactly `count` findings, all from rule."""
     tmp = tempfile.mkdtemp(prefix="check_repo_test_")
     try:
         for rel, text in FIXTURE.items():
@@ -225,10 +225,12 @@ def case(name, mutate=None, rule=None, args=(), env=None, forbid_in_output=()):
         else:
             if rc != 1:
                 problems.append(f"expected exit 1, got {rc}")
-            if len(findings) != 1:
-                problems.append(f"expected exactly 1 finding, got {len(findings)}")
-            elif not findings[0].startswith(rule + ": "):
-                problems.append(f"expected a finding from '{rule}', got: {findings[0]}")
+            if len(findings) != count:
+                problems.append(f"expected exactly {count} finding(s), got {len(findings)}")
+            else:
+                for finding in findings:
+                    if not finding.startswith(rule + ": "):
+                        problems.append(f"expected findings from '{rule}', got: {finding}")
         for secret in forbid_in_output:
             if secret in out:
                 problems.append("the output repeats the value it reports; a public CI log would publish it")
@@ -311,6 +313,8 @@ def main():
     case("tag: --tag without the v prefix", None, "tag", args=("--tag", "1.2.2"))
     case("tag: GITHUB_REF names another tag", None, "tag",
          env=clean_env({"GITHUB_REF": "refs/tags/v9.9.9"}))
+    case("tag: GITHUB_REF naming the library's own tag passes", None, None,
+         env=clean_env({"GITHUB_REF": "refs/tags/v1.2.2"}))
     case("tag: GITHUB_REF on a branch is not a tag", None, None,
          env=clean_env({"GITHUB_REF": "refs/heads/main"}))
 
@@ -345,9 +349,11 @@ def main():
 
     # --- emoji ---
     case("emoji: a warning sign with its presentation selector counts once",
-         lambda r: append(r, "README.md", "\n> **⚠️ Note**\n"), "emoji")
+         lambda r: append(r, "README.md", "\n> **\u26a0\ufe0f Note**\n"), "emoji")
+    case("emoji: two symbols on one line are two findings",
+         lambda r: append(r, "AGENTS.md", "\nDone \u2713, failed \u2717\n"), "emoji", count=2)
     case("emoji: a check mark printed by an example",
-         lambda r: replace(r, "examples/basic/basic.ino", '"PASS"', '"PASS ✓"'), "emoji")
+         lambda r: replace(r, "examples/basic/basic.ino", '"PASS"', '"PASS \u2713"'), "emoji")
 
     # --- badges ---
     case("badges: a shields.io badge in the flat style",

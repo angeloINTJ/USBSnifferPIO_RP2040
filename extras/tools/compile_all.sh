@@ -80,8 +80,17 @@ for entry in "${images[@]}"; do
     IFS='|' read -r name sketch board flags <<<"$entry"
     fqbn="rp2040:rp2040:$board"
     if ! arduino-cli board details -b "$fqbn" >/dev/null 2>&1; then
-        echo "SKIP $name: the installed core has no board $board"
-        skipped=$((skipped + 1))
+        # Only the Pico 2 W may be missing: cores before its board definition
+        # (4.0.0 among them) cannot build the generator. Any other missing
+        # board means no core, or the wrong one, and must not pass as a skip:
+        # with no core installed every image was skipped and the run exited 0.
+        if [ "$board" = rpipico2w ]; then
+            echo "SKIP $name: the installed core has no board $board"
+            skipped=$((skipped + 1))
+        else
+            echo "FAIL $name: the installed core has no board $board (is rp2040:rp2040 installed?)"
+            failures=$((failures + 1))
+        fi
         continue
     fi
     # A build folder from an earlier run keeps its objects, and an object that
@@ -99,7 +108,9 @@ for entry in "${images[@]}"; do
         failures=$((failures + 1))
         continue
     fi
-    ours="$(grep -E "^$repo/(src|examples|extras)/[^:]+:[0-9]+:[0-9]+: warning:" "$log" || true)"
+    # The repository's path is matched as a literal prefix: put into a regular
+    # expression, a path with "+" or "(" would match nothing and let warnings by.
+    ours="$(awk -v p="$repo/" 'index($0, p) == 1 && substr($0, length(p) + 1) ~ /^(src|examples|extras)\/[^:]+:[0-9]+:[0-9]+: warning:/' "$log")"
     if [ -n "$ours" ]; then
         if [ "$allow_warnings" -eq 1 ]; then
             echo "WARN $name: $(printf '%s\n' "$ours" | wc -l) compiler warning(s) in this repository's files (allowed)"
@@ -122,4 +133,4 @@ done
 
 core="$(arduino-cli core list 2>/dev/null | awk '$1 == "rp2040:rp2040" {print $2}')"
 echo "compile_all: $built built, $skipped skipped, $failures failed (arduino-pico ${core:-unknown}; builds in $out)"
-[ "$failures" -eq 0 ]
+[ "$failures" -eq 0 ] && [ "$built" -gt 0 ]

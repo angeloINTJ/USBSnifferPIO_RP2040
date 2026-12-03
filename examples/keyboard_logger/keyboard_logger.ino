@@ -88,7 +88,7 @@ static const char* MOD_NAMES[8] = {
 void onPacket(const USBPacket& pkt) {
     if (!pkt.isHIDKeyboardReport()) return;
 
-    /* Write to the bank that Core 0 is NOT currently reading */
+    /* Write to the bank that Core 0 is not currently reading */
     uint8_t target_bank = g_write_bank ^ 1;
     for (uint8_t i = 0; i < 8; i++) {
         g_report_bank[target_bank][i] = pkt.data[i];
